@@ -1,5 +1,8 @@
 import type { BetterAuthOptions } from "better-auth";
 
+// Values pasted into Vercel can carry a stray line break, which Google rejects.
+const env = (name: string) => process.env[name]?.trim() ?? "";
+
 // Shared by the site, the migration script and the tests.
 export function authOptions(database: BetterAuthOptions["database"]) {
   return {
@@ -9,13 +12,13 @@ export function authOptions(database: BetterAuthOptions["database"]) {
     secret: process.env.BETTER_AUTH_SECRET,
     socialProviders: {
       google: {
-        clientId: process.env.GOOGLE_CLIENT_ID ?? "",
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+        clientId: env("GOOGLE_CLIENT_ID"),
+        clientSecret: env("GOOGLE_CLIENT_SECRET"),
         prompt: "select_account",
       },
       spotify: {
-        clientId: process.env.SPOTIFY_CLIENT_ID ?? "",
-        clientSecret: process.env.SPOTIFY_CLIENT_SECRET ?? "",
+        clientId: env("SPOTIFY_CLIENT_ID"),
+        clientSecret: env("SPOTIFY_CLIENT_SECRET"),
         // Spotify is something you connect to an account, not a way to create one.
         disableSignUp: true,
         // The default scope asks for an email address that Spotify no longer returns.

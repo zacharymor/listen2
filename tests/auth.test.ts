@@ -18,8 +18,8 @@ beforeEach(async () => {
   vi.stubEnv("BETTER_AUTH_URL", BASE);
   vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-that-is-long-enough-1234567890");
   for (const name of ["GOOGLE", "SPOTIFY"]) {
-    vi.stubEnv(`${name}_CLIENT_ID`, `${name}-id`);
-    vi.stubEnv(`${name}_CLIENT_SECRET`, `${name}-secret`);
+    vi.stubEnv(`${name}_CLIENT_ID`, `\n${name}-id`);
+    vi.stubEnv(`${name}_CLIENT_SECRET`, `${name}-secret\n`);
   }
   google = { sub: "g1", email: "ana@example.com" };
   spotify = { id: "s1", status: 200 };
@@ -98,6 +98,12 @@ test("Google creates an account, then Spotify connects to it", async () => {
 
   expect(db.user).toHaveLength(1);
   expect(spotifyAccounts()).toMatchObject([{ accountId: "s1", userId: db.user[0].id }]);
+});
+
+test("line breaks around pasted credentials are ignored", async () => {
+  const response = await new Browser().request("/api/auth/sign-in/social", { provider: "google" });
+  const url = new URL((await response.json()).url);
+  expect(url.searchParams.get("client_id")).toBe("GOOGLE-id");
 });
 
 test("Spotify tokens are not stored in plain text", async () => {
