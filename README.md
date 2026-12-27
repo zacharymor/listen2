@@ -1,0 +1,35 @@
+# listen2
+
+Sign up with Google, then connect a Spotify account. Lives at https://listen2.app.
+
+Built with Next.js, [Better Auth](https://better-auth.com) and Postgres, and hosted on Vercel.
+
+## Setup
+
+Copy `.env.example` to `.env.local` and fill it in. In production the same names go in the Vercel project's environment variables, with `BETTER_AUTH_URL=https://listen2.app`.
+
+**Google** ([console](https://console.cloud.google.com/auth/clients)): create an OAuth client of type "Web application" with these redirect URIs, then publish the app under Audience so that anyone can sign in.
+
+- `https://listen2.app/api/auth/callback/google`
+- `http://127.0.0.1:3000/api/auth/callback/google`
+
+**Spotify** ([dashboard](https://developer.spotify.com/dashboard)): create an app that uses the Web API, with these redirect URIs.
+
+- `https://listen2.app/api/auth/callback/spotify`
+- `http://127.0.0.1:3000/api/auth/callback/spotify`
+
+On Spotify's Personal tier, only the app's owner and up to five people added under User Management can connect. Opening it to everyone needs [Business tier](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers).
+
+## Run it
+
+```sh
+npm install
+npm run db:migrate
+npm run dev
+```
+
+Open http://127.0.0.1:3000, not `localhost`, which Spotify does not accept.
+
+`npm test` runs the login flow against stand-ins for Google and Spotify. Vercel updates the database tables before each build.
+
+Google and Spotify only return to the addresses registered above, so sign-in does not work on Vercel preview URLs.
