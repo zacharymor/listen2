@@ -108,11 +108,14 @@ function Player({ playback }: { playback: Playback }) {
           <p>{isPlaying ? "Now playing" : "Paused"}</p>
           <h1>{title}</h1>
           <p className="lead">{byline}</p>
-          {url && (
-            <a className="button button-solid" href={url} target="_blank" rel="noreferrer">
-              Listen on Spotify
-            </a>
-          )}
+          <div className="source">
+            {url && (
+              <a className="button button-solid" href={url} target="_blank" rel="noreferrer">
+                Listen on Spotify
+              </a>
+            )}
+            <img className="spotify-logo" src="/spotify-logo.svg" alt="Spotify" />
+          </div>
         </div>
       </div>
       <div>

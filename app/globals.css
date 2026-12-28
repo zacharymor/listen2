@@ -86,7 +86,9 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .artwork { width: clamp(9rem, 26vw, 22rem); height: auto; flex: none; border-radius: 4px; }
 .song-text { display: grid; justify-items: start; gap: 0.875rem; min-width: 0; }
 .song-text h1 { font-size: clamp(2rem, 5.5vw, 5rem); max-width: 18ch; overflow-wrap: anywhere; }
-.song-text .button { margin-top: 0.5rem; text-decoration: none; }
+.source { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 0.5rem; }
+.source .button { text-decoration: none; }
+.spotify-logo { width: 7rem; height: auto; }
 .waveform { display: flex; align-items: center; gap: clamp(1px, 0.3vw, 4px); height: clamp(5rem, 14vw, 9rem); }
 .waveform span {
   flex: 1;
