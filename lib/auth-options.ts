@@ -1,4 +1,5 @@
 import type { BetterAuthOptions } from "better-auth";
+import { PLAYBACK_SCOPE } from "./now-playing.ts";
 
 // Values pasted into Vercel can carry a stray line break, which Google rejects.
 const env = (name: string) => process.env[name]?.trim() ?? "";
@@ -22,9 +23,9 @@ export function authOptions(database: BetterAuthOptions["database"]) {
         // Spotify is something you connect to an account, not a way to create one.
         disableSignUp: true,
         // The default scope asks for an email address that Spotify no longer returns.
-        // Add scopes here when a feature needs them, for example "user-top-read".
+        // Accounts connected before a scope was added here have to connect again to grant it.
         disableDefaultScope: true,
-        scope: [],
+        scope: [PLAYBACK_SCOPE],
       },
     },
     account: {

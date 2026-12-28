@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ConnectSpotifyButton, DisconnectSpotifyButton, SignOutButton } from "../../components/buttons";
+import { NowPlaying } from "../../components/now-playing";
 import { getSession, isSpotifyConfigured } from "../../lib/auth";
 import { spotifyErrorMessage } from "../../lib/errors";
-import { getSpotifyConnection } from "../../lib/spotify";
+import { getNowPlaying, getSpotifyConnection } from "../../lib/spotify";
 
 export const metadata: Metadata = { title: "Your account · listen2" };
 
@@ -43,12 +44,14 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
         {connection.status === "connected" && (
           <>
-            <h1>Spotify is connected</h1>
-            <p className="lead">
-              You&rsquo;re linked as{" "}
-              {connection.url ? <a href={connection.url}>{connection.name}</a> : connection.name}.
-            </p>
-            <DisconnectSpotifyButton accountId={connection.accountId} />
+            <NowPlaying initial={await getNowPlaying()} />
+            <div className="linked">
+              <p>
+                Connected to Spotify as{" "}
+                {connection.url ? <a href={connection.url}>{connection.name}</a> : connection.name}
+              </p>
+              <DisconnectSpotifyButton accountId={connection.accountId} />
+            </div>
           </>
         )}
 

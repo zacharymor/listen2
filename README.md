@@ -1,6 +1,6 @@
 # listen2
 
-Sign up with Google, then connect a Spotify account. Lives at https://listen2.app.
+Sign up with Google, connect a Spotify account, and see the song you are playing. Lives at https://listen2.app.
 
 Built with Next.js, [Better Auth](https://better-auth.com) and Postgres, and hosted on Vercel.
 
@@ -29,6 +29,8 @@ npm run dev
 ```
 
 Open http://127.0.0.1:3000, not `localhost`, which Spotify does not accept.
+
+The dashboard checks Spotify for the current song every five seconds while the page is visible. The waveform is generated from the song's ID, because Spotify does not offer audio analysis to new apps.
 
 `npm test` runs the login flow against stand-ins for Google and Spotify. Vercel updates the database tables before each build.
 
