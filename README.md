@@ -32,6 +32,8 @@ Open http://127.0.0.1:3000, not `localhost`, which Spotify does not accept.
 
 The dashboard checks Spotify for the current song every five seconds while the page is visible. The waveform is generated from the song's ID, because Spotify does not offer audio analysis to new apps.
 
+Spotify has no API for Jams, so listen2 cannot start one or tell whether it is still going. The Jam QR code is made from the invite link a person pastes on the dashboard, and stays until they replace or remove it.
+
 `npm test` runs the login flow against stand-ins for Google and Spotify. Vercel updates the database tables before each build.
 
 Google and Spotify only return to the addresses registered above, so sign-in does not work on Vercel preview URLs.

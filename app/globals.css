@@ -102,9 +102,26 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .waveform span[data-played="true"] { opacity: 1; }
 @keyframes sway { to { transform: scaleY(0.6); } }
 .times { display: flex; justify-content: space-between; margin-top: 0.75rem; font-variant-numeric: tabular-nums; }
+.stage { width: 100%; display: grid; gap: clamp(2rem, 4vw, 4rem); }
+.stage-song { display: grid; justify-items: start; align-content: center; gap: 1.75rem; min-width: 0; }
+.jam { display: grid; justify-items: start; align-content: end; gap: 0.5rem; max-width: 22rem; font-size: 1rem; }
+.jam h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.jam form { width: 100%; display: grid; gap: 0.875rem; }
+.jam input {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0 1.125rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+.jam .row { align-items: center; column-gap: 1.25rem; }
+.jam-qr { width: 15rem; height: auto; border-radius: 0.75rem; margin-bottom: 0.5rem; }
 .linked { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
 
-@media (min-width: 64rem) { .artwork { border-radius: 8px; } }
+@media (min-width: 64rem) { .stage { grid-template-columns: minmax(0, 1fr) 17rem; } .artwork { border-radius: 8px; } }
 @media (max-width: 34rem) { .song { flex-direction: column; align-items: flex-start; } .artwork { width: min(100%, 16rem); } }
 @media (prefers-reduced-motion: reduce) { .waveform span { animation: none; } }
 @media (max-width: 34rem) { .who { display: none; } }

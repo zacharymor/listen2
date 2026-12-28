@@ -1,8 +1,22 @@
 import type { BetterAuthOptions } from "better-auth";
+import { parseJamLink } from "./jam.ts";
 import { PLAYBACK_SCOPE } from "./now-playing.ts";
 
 // Values pasted into Vercel can carry a stray line break, which Google rejects.
 const env = (name: string) => process.env[name]?.trim() ?? "";
+
+// Only Spotify links are stored, whatever a browser sends.
+const jamLinkInput = {
+  "~standard": {
+    version: 1 as const,
+    vendor: "listen2",
+    validate(value: unknown) {
+      const link = typeof value === "string" ? parseJamLink(value) : null;
+      if (value !== null && !link) return { issues: [{ message: "Not a Jam invite link" }] };
+      return { value: link };
+    },
+  },
+};
 
 // Shared by the site, the migration script and the tests.
 export function authOptions(database: BetterAuthOptions["database"]) {
@@ -26,6 +40,12 @@ export function authOptions(database: BetterAuthOptions["database"]) {
         // Accounts connected before a scope was added here have to connect again to grant it.
         disableDefaultScope: true,
         scope: [PLAYBACK_SCOPE],
+      },
+    },
+    user: {
+      additionalFields: {
+        // The invite link behind the Jam QR code. Stored so that it shows on all of a person's devices.
+        jamLink: { type: "string", required: false, validator: { input: jamLinkInput } },
       },
     },
     account: {
