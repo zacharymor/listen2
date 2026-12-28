@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ConnectSpotifyButton, DisconnectSpotifyButton, SignOutButton } from "../../components/buttons";
+import { Jam } from "../../components/jam";
 import { NowPlaying } from "../../components/now-playing";
 import { getSession, isSpotifyConfigured } from "../../lib/auth";
 import { spotifyErrorMessage } from "../../lib/errors";
@@ -44,11 +45,16 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
         {connection.status === "connected" && (
           <>
-            <NowPlaying
-              initial={await getNowPlaying()}
-              accountId={connection.accountId}
-              canPlay={connection.canPlay}
-            />
+            <div className="stage">
+              <div className="stage-song">
+                <NowPlaying
+                  initial={await getNowPlaying()}
+                  accountId={connection.accountId}
+                  canPlay={connection.canPlay}
+                />
+              </div>
+              <Jam initial={session.user.jamLink ?? null} />
+            </div>
             <div className="linked">
               <p>
                 Connected to Spotify as{" "}
