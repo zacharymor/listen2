@@ -10,6 +10,7 @@ let db: Record<string, Row[]>;
 let auth: { handler: (request: Request) => Promise<Response> };
 let google: GoogleUser;
 let spotify: { id: string; status: number; email?: string };
+let spotifyScope: string;
 
 const jwt = (payload: object) =>
   ["{}", JSON.stringify(payload), "x"].map((part) => Buffer.from(part).toString("base64url")).join(".");
@@ -23,6 +24,7 @@ beforeEach(async () => {
   }
   google = { sub: "g1", email: "ana@example.com" };
   spotify = { id: "s1", status: 200 };
+  spotifyScope = "user-read-currently-playing";
   // Stand-ins for Google and Spotify. Everything else is the real login code.
   vi.stubGlobal("fetch", async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -31,7 +33,7 @@ beforeEach(async () => {
       return Response.json({ access_token: "google-access", id_token, expires_in: 3600 });
     }
     if (url.startsWith("https://accounts.spotify.com/api/token")) {
-      return Response.json({ access_token: "spotify-access", refresh_token: "spotify-refresh", expires_in: 3600 });
+      return Response.json({ access_token: "spotify-access", refresh_token: "spotify-refresh", expires_in: 3600, scope: spotifyScope });
     }
     if (url === "https://api.spotify.com/v1/me") {
       const { status, ...profile } = spotify;
@@ -158,4 +160,24 @@ test("Spotify can be disconnected without losing the account", async () => {
   expect(response.status).toBe(200);
   expect(spotifyAccounts()).toHaveLength(0);
   expect(db.user).toHaveLength(1);
+});
+
+test("connecting Spotify asks for permission to read the current song", async () => {
+  const ana = new Browser();
+  await ana.signIn();
+  const response = await ana.request("/api/auth/link-social", { provider: "spotify" });
+  const url = new URL((await response.json()).url);
+  expect(url.searchParams.get("scope")).toBe("user-read-currently-playing");
+});
+
+test("an account connected before the permission existed gains it by connecting again", async () => {
+  const ana = new Browser();
+  await ana.signIn();
+  spotifyScope = "";
+  await ana.connectSpotify();
+  expect(spotifyAccounts()[0].scope).toBeFalsy();
+  spotifyScope = "user-read-currently-playing";
+  await ana.connectSpotify();
+  expect(spotifyAccounts()).toHaveLength(1);
+  expect(spotifyAccounts()[0].scope).toBe("user-read-currently-playing");
 });
