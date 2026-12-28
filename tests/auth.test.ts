@@ -181,3 +181,19 @@ test("an account connected before the permission existed gains it by connecting 
   expect(spotifyAccounts()).toHaveLength(1);
   expect(spotifyAccounts()[0].scope).toBe("user-read-currently-playing");
 });
+
+test("a Jam link is saved to the account, and can be replaced only by another one or removed", async () => {
+  const ana = new Browser();
+  expect((await ana.request("/api/auth/update-user", { jamLink: "https://spotify.link/a" })).status).toBe(401);
+  await ana.signIn();
+  const save = async (jamLink: unknown) => (await ana.request("/api/auth/update-user", { jamLink })).status;
+  const saved = async () => (await (await ana.request("/api/auth/get-session")).json()).user.jamLink;
+
+  expect(await save("https://spotify.link/a")).toBe(200);
+  expect(await saved()).toBe("https://spotify.link/a");
+  expect(await save("https://example.com/a")).toBe(400);
+  expect(await save(5)).toBe(400);
+  expect(await saved()).toBe("https://spotify.link/a");
+  expect(await save(null)).toBe(200);
+  expect(await saved()).toBeNull();
+});
