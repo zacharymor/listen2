@@ -1,6 +1,6 @@
 # listen2
 
-Sign up with Google, connect a Spotify account, and see the song you are playing. Lives at https://listen2.app.
+Sign up with Google, connect a Spotify account, and play music in the browser. Lives at https://listen2.app.
 
 Built with Next.js, [Better Auth](https://better-auth.com) and Postgres, and hosted on Vercel.
 
@@ -13,7 +13,7 @@ Copy `.env.example` to `.env.local` and fill it in. In production the same names
 - `https://listen2.app/api/auth/callback/google`
 - `http://127.0.0.1:3000/api/auth/callback/google`
 
-**Spotify** ([dashboard](https://developer.spotify.com/dashboard)): create an app that uses the Web API, with these redirect URIs.
+**Spotify** ([dashboard](https://developer.spotify.com/dashboard)): create an app that uses the Web API and the Web Playback SDK, with these redirect URIs.
 
 - `https://listen2.app/api/auth/callback/spotify`
 - `http://127.0.0.1:3000/api/auth/callback/spotify`
@@ -30,7 +30,9 @@ npm run dev
 
 Open http://127.0.0.1:3000, not `localhost`, which Spotify does not accept.
 
-The dashboard checks Spotify for the current song every five seconds while the page is visible. The waveform is generated from the song's ID, because Spotify does not offer audio analysis to new apps.
+The dashboard is a Spotify player: it plays songs in the browser with Spotify's [Web Playback SDK](https://developer.spotify.com/documentation/web-playback-sdk). Listeners need Spotify Premium, and commercial use needs Spotify's written approval.
+
+While music plays on another device, the dashboard checks Spotify for the current song every five seconds, as long as the page is visible. The waveform is generated from the song's ID, because Spotify does not offer audio analysis to new apps.
 
 `npm test` runs the login flow against stand-ins for Google and Spotify. Vercel updates the database tables before each build.
 

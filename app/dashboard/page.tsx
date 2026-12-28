@@ -44,7 +44,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
         {connection.status === "connected" && (
           <>
-            <NowPlaying initial={await getNowPlaying()} />
+            <NowPlaying
+              initial={await getNowPlaying()}
+              accountId={connection.accountId}
+              canPlay={connection.canPlay}
+            />
             <div className="linked">
               <p>
                 Connected to Spotify as{" "}

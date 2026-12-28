@@ -1,11 +1,11 @@
 import "server-only";
 import { headers } from "next/headers";
 import { getAuth } from "./auth";
-import { fetchNowPlaying, PLAYBACK_SCOPE, type NowPlayingState } from "./now-playing";
+import { fetchNowPlaying, PLAYBACK_SCOPE, PLAYER_SCOPES, type NowPlayingState } from "./now-playing";
 
 export type SpotifyConnection =
   | { status: "none" }
-  | { status: "connected"; accountId: string; name: string; url?: string }
+  | { status: "connected"; accountId: string; name: string; url?: string; canPlay: boolean }
   | { status: "expired"; accountId: string }
   | { status: "unavailable"; accountId: string };
 
@@ -13,8 +13,14 @@ async function findSpotifyAccount(requestHeaders: Headers) {
   const accounts = await getAuth().api.listUserAccounts({ headers: requestHeaders });
   const spotify = accounts.filter((a) => a.providerId === "spotify");
   // Someone who reconnects with a different Spotify account has two. Use the one with full access.
-  return spotify.find((a) => a.scopes.includes(PLAYBACK_SCOPE)) ?? spotify[0];
+  return (
+    spotify.find((a) => a.scopes.includes(PLAYBACK_SCOPE) && canPlay(a.scopes)) ??
+    spotify.find((a) => a.scopes.includes(PLAYBACK_SCOPE)) ??
+    spotify[0]
+  );
 }
+
+const canPlay = (scopes: string[]) => PLAYER_SCOPES.every((scope) => scopes.includes(scope));
 
 export async function getNowPlaying(): Promise<NowPlayingState> {
   const requestHeaders = await headers();
@@ -68,6 +74,7 @@ export async function getSpotifyConnection(): Promise<SpotifyConnection> {
       accountId,
       name: profile.display_name || profile.id,
       url: profile.external_urls?.spotify,
+      canPlay: canPlay(account.scopes),
     };
   } catch (error) {
     console.error("Could not reach Spotify", error);

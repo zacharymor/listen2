@@ -1,4 +1,6 @@
 export const PLAYBACK_SCOPE = "user-read-currently-playing";
+// What it takes to play music in the browser.
+export const PLAYER_SCOPES = ["streaming", "user-modify-playback-state"];
 
 export type Playback = {
   id: string;
