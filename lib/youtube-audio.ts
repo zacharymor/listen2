@@ -20,7 +20,11 @@ export type AudioSource = { url: string; mimeType: string; size: number; title: 
 
 let innertube: Promise<Innertube> | undefined;
 const getInnertube = () =>
-  (innertube ??= Innertube.create({ cache: new UniversalCache(false), retrieve_player: true }).catch((error) => {
+  (innertube ??= withTimeout(
+    Innertube.create({ cache: new UniversalCache(false), retrieve_player: true }),
+    15_000,
+    "YouTube session",
+  ).catch((error) => {
     innertube = undefined;
     throw error;
   }));
@@ -43,7 +47,8 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
   const reasons: string[] = [];
   for (const client of CLIENTS) {
     try {
-      const info = await yt.getBasicInfo(videoId, { client });
+      const began = Date.now();
+      const info = await withTimeout(yt.getBasicInfo(videoId, { client }), 10_000, "video info");
       const status = info.playability_status?.status;
       if (status && status !== "OK") {
         reasons.push(`${client}: ${status} ${info.playability_status?.reason ?? ""}`.trim());
@@ -56,8 +61,9 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
       if (size > MAX_BYTES) throw new AudioError("That video's audio is too large for the demo.", 400);
       const url = `${await format.decipher(yt.session.player)}&cpn=${info.cpn}`;
       // Some clients get addresses that YouTube then refuses, so each one is tried before use.
-      const probe = await fetchPart(url, 0, 1023);
-      await probe.body?.cancel();
+      const probe = await fetchPart(url, 0, 1023, AbortSignal.timeout(8_000));
+      await probe.arrayBuffer().catch(() => undefined);
+      console.info("YouTube", client, "stream", probe.status, `${Date.now() - began} ms`);
       if (!probe.ok) {
         reasons.push(`${client}: stream ${probe.status}`);
         continue;
@@ -82,8 +88,15 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
 }
 
 // YouTube's own range parameter, as youtubei.js uses, rather than a Range header.
-export function fetchPart(url: string, start: number, end: number) {
-  return fetch(`${url}&range=${start}-${end}`, { headers: Constants.STREAM_HEADERS });
+export function fetchPart(url: string, start: number, end: number, signal?: AbortSignal) {
+  return fetch(`${url}&range=${start}-${end}`, { headers: Constants.STREAM_HEADERS, signal });
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, what: string) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${what} took over ${ms} ms`)), ms);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 export function forget(videoId: string) {

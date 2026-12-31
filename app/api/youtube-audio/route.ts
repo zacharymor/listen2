@@ -1,7 +1,7 @@
 import { AudioError, fetchPart, findAudio, forget, MAX_BYTES } from "../../../lib/youtube-audio";
 import { parseYouTubeId } from "../../../lib/youtube";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 // Vercel limits a function's response, so the browser asks for the audio in parts.
 const PART_BYTES = 3 * 1024 * 1024;
