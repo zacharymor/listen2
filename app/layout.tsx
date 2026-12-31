@@ -7,7 +7,7 @@ const font = Bricolage_Grotesque({ subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
   title: "listen2",
-  description: "Sign up with Google and connect your Spotify account.",
+  description: "A music app, private for now.",
 };
 
 export const viewport: Viewport = { themeColor: "#ffc22e" };

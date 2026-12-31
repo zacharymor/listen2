@@ -15,5 +15,8 @@ export function spotifyErrorMessage(code: string | undefined) {
 export function loginErrorMessage(code: string | undefined) {
   if (!code) return null;
   if (code === "access_denied") return "You cancelled the Google sign-in.";
+  if (code === "unable_to_create_user" || code === "unable_to_create_session") {
+    return "listen2 is private right now, and that account isn't on the list.";
+  }
   return "Google sign-in didn't work. Please try again.";
 }

@@ -2,6 +2,8 @@
 
 Sign up with Google, connect a Spotify account, and see the song you are playing. Lives at https://listen2.app.
 
+listen2 is private for now: only the Google account in `OWNER_EMAIL` can sign in, and `proxy.ts` turns everyone else away from every page and endpoint except the login. If the variable is missing, nobody can sign in.
+
 Built with Next.js, [Better Auth](https://better-auth.com) and Postgres, and hosted on Vercel.
 
 ## Setup

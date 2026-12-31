@@ -1,3 +1,4 @@
+import { getSession } from "../../../lib/auth";
 import { AudioError, fetchPart, findAudio, forget, MAX_BYTES } from "../../../lib/youtube-audio";
 import { parseYouTubeId } from "../../../lib/youtube";
 
@@ -11,6 +12,7 @@ const PIECE_BYTES = 512 * 1024;
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });
 
 export async function GET(request: Request) {
+  if (!(await getSession())) return fail("Signed out", 401);
   const params = new URL(request.url).searchParams;
   const videoId = parseYouTubeId(params.get("url") ?? "");
   if (!videoId) return fail("That doesn't look like a YouTube video link.", 400);

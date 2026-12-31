@@ -1,6 +1,7 @@
 import type { BetterAuthOptions } from "better-auth";
 import { parseJamLink } from "./jam.ts";
 import { PLAYBACK_SCOPE } from "./now-playing.ts";
+import { isOwner } from "./owner.ts";
 
 // Values pasted into Vercel can carry a stray line break, which Google rejects.
 const env = (name: string) => process.env[name]?.trim() ?? "";
@@ -62,6 +63,18 @@ export function authOptions(database: BetterAuthOptions["database"]) {
     session: {
       // Lets people disconnect Spotify without signing in again first.
       freshAge: 0,
+    },
+    databaseHooks: {
+      // Other Google accounts are turned away before anything about them is stored.
+      user: { create: { before: async (user) => (isOwner(user.email) ? undefined : false) } },
+      session: {
+        create: {
+          before: async (session, context) => {
+            const user = await context?.context.internalAdapter.findUserById(session.userId);
+            return isOwner(user?.email) ? undefined : false;
+          },
+        },
+      },
     },
     onAPIError: { errorURL: "/" },
   } satisfies BetterAuthOptions;

@@ -18,6 +18,7 @@ const jwt = (payload: object) =>
 beforeEach(async () => {
   vi.stubEnv("BETTER_AUTH_URL", BASE);
   vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-that-is-long-enough-1234567890");
+  vi.stubEnv("OWNER_EMAIL", " Ana@example.com\n");
   for (const name of ["GOOGLE", "SPOTIFY"]) {
     vi.stubEnv(`${name}_CLIENT_ID`, `\n${name}-id`);
     vi.stubEnv(`${name}_CLIENT_SECRET`, `${name}-secret\n`);
@@ -136,6 +137,7 @@ test("one Spotify account cannot be connected to two people", async () => {
   await ana.signIn();
   await ana.connectSpotify();
   google = { sub: "g2", email: "ben@example.com" };
+  vi.stubEnv("OWNER_EMAIL", "ben@example.com");
   const ben = new Browser();
   await ben.signIn();
   expect(await ben.connectSpotify()).toContain("error=account_already_linked_to_different_user");
@@ -196,4 +198,29 @@ test("a Jam link is saved to the account, and can be replaced only by another on
   expect(await saved()).toBe("https://spotify.link/a");
   expect(await save(null)).toBe(200);
   expect(await saved()).toBeNull();
+});
+
+test("another Google account cannot sign in, and nothing about it is stored", async () => {
+  google = { sub: "g2", email: "ben@example.com" };
+  expect(await new Browser().signIn()).toMatch(/^\/failed\?error=unable_to_create_user/);
+  expect(db.user).toHaveLength(0);
+  expect(db.account).toHaveLength(0);
+  expect(db.session).toHaveLength(0);
+});
+
+test("an account made before listen2 was private cannot sign in again", async () => {
+  google = { sub: "g2", email: "ben@example.com" };
+  vi.stubEnv("OWNER_EMAIL", "ben@example.com");
+  await new Browser().signIn();
+  vi.stubEnv("OWNER_EMAIL", "ana@example.com");
+  db.session = [];
+  const ben = new Browser();
+  expect(await ben.signIn()).toMatch(/^\/failed\?error=/);
+  expect(db.session).toHaveLength(0);
+});
+
+test("nobody can sign in when the owner is not set", async () => {
+  vi.stubEnv("OWNER_EMAIL", "");
+  expect(await new Browser().signIn()).toMatch(/^\/failed\?error=/);
+  expect(db.user).toHaveLength(0);
 });
