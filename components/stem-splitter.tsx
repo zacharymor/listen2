@@ -99,7 +99,7 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
         const text = typeof message.message === "string" ? message.message : "";
         throw new Error(
           /quota/i.test(text)
-            ? `Hugging Face's free GPU allowance for this network has run out for now. Try again later. (${text})`
+            ? "Hugging Face's free GPU allowance for your network has run out for now. Try again later."
             : text || "Stem Fission couldn't split that clip.",
         );
       }
@@ -113,10 +113,13 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
       }
     }
     if (message.type === "data") {
-      const files = message.data as ({ url?: string } | null)[];
+      // The demo returns each stem as a component update, with the file under "value".
+      type StemFile = { url?: string } | null;
+      const files = message.data as (StemFile | { value?: StemFile })[];
       const stems: Stem[] = [];
       for (const [i, name] of STEMS.entries()) {
-        const url = files[i]?.url;
+        const item = files[i];
+        const url = (item && "value" in item ? item.value : (item as StemFile))?.url;
         if (!url) continue;
         // Kept in the page, so that playback and downloads still work after the demo's files expire.
         const local = await fetch(url)
