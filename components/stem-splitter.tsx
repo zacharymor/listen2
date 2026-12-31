@@ -152,7 +152,7 @@ export function StemSplitter() {
     const startSeconds = parseClock(start);
     if (startSeconds === null) return setPhase({ kind: "error", message: "Type the start time like 1:05." });
     if (!file && !parseYouTubeId(link)) {
-      return setPhase({ kind: "error", message: "Paste a YouTube video link, or pick an audio file." });
+      return setPhase({ kind: "error", message: "Pick an audio file, or paste a YouTube video link." });
     }
     const step = (text: string) => setPhase({ kind: "working", step: text });
     setStems([]);
@@ -172,8 +172,17 @@ export function StemSplitter() {
   return (
     <div className="splitter">
       <form onSubmit={run} className="splitter-form">
+        <label className="field field-file">
+          <span>Audio file</span>
+          <input
+            type="file"
+            accept="audio/*"
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            disabled={busy}
+          />
+        </label>
         <label className="field">
-          <span>YouTube link</span>
+          <span>Or a YouTube link</span>
           <input
             type="url"
             inputMode="url"
@@ -183,15 +192,6 @@ export function StemSplitter() {
               setLink(event.target.value);
               setFile(null);
             }}
-            disabled={busy}
-          />
-        </label>
-        <label className="field field-file">
-          <span>Or an audio file</span>
-          <input
-            type="file"
-            accept="audio/*"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             disabled={busy}
           />
         </label>
