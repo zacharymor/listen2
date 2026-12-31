@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GoogleButton } from "../components/buttons";
 import { getSession, isLoginConfigured } from "../lib/auth";
@@ -13,14 +12,13 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     <main className="home">
       <h1>listen2</h1>
       <div className="home-action">
-        <p className="lead">Sign up with Google, then connect your Spotify account.</p>
+        <p className="lead">listen2 is private right now. Sign in with Google if it&rsquo;s yours.</p>
         {message && <p role="alert" className="notice">{message}</p>}
         {isLoginConfigured() ? (
           <GoogleButton />
         ) : (
           <p className="notice">Sign-up opens soon.</p>
         )}
-        <Link href="/stems">Try the stem splitter demo</Link>
       </div>
     </main>
   );
