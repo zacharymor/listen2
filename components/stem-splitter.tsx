@@ -86,12 +86,15 @@ async function clip(blob: Blob, startSeconds: number, seconds: number, limited: 
 async function separate(wav: Blob, seconds: number, model: string, onProgress: (step: string) => void) {
   const { Client, handle_file } = await import("@gradio/client");
   onProgress("Connecting to Stem Fission");
-  const app = await Client.connect(SPACE);
+  // Status events are off by default; they carry queue position, progress and errors.
+  const app = await Client.connect(SPACE, { events: ["data", "status"] });
   // The demo takes 10 to 60 seconds; a shorter clip is padded with nothing.
   const length = Math.min(60, Math.max(10, seconds));
   const job = app.submit("/separate", [handle_file(new File([wav], "clip.wav", { type: "audio/wav" })), model, "high", length]);
+  let last = "";
   for await (const message of job) {
     if (message.type === "status") {
+      if (typeof message.message === "string" && message.message) last = message.message;
       if (message.stage === "error") {
         const text = typeof message.message === "string" ? message.message : "";
         throw new Error(
@@ -126,7 +129,7 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
       return stems;
     }
   }
-  throw new Error("Stem Fission stopped before it finished.");
+  throw new Error(last ? `Stem Fission stopped: ${last}` : "Stem Fission stopped before it finished.");
 }
 
 export function StemSplitter() {
