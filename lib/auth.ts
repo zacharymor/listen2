@@ -17,11 +17,10 @@ export const isLoginConfigured = () => REQUIRED.every((name) => process.env[name
 export const isSpotifyConfigured = () =>
   Boolean(process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET);
 
-function createAuth() {
-  return betterAuth(
-    authOptions(new Pool({ connectionString: process.env.DATABASE_URL, max: 5 })),
-  );
-}
+let pool: Pool | undefined;
+export const getPool = () => (pool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 5 }));
+
+const createAuth = () => betterAuth(authOptions(getPool()));
 
 let instance: ReturnType<typeof createAuth> | undefined;
 
