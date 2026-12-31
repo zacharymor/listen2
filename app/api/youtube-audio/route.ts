@@ -47,7 +47,7 @@ export async function GET(request: Request) {
               // Without a proof-of-origin token, YouTube stops after about the first megabyte,
               // a little over a minute of audio. listen2 uses what it was given and stops there.
               console.warn("YouTube stopped the audio", videoId, at, response.status);
-              await response.body?.cancel();
+              void response.body?.cancel().catch(() => undefined);
               break;
             }
           }

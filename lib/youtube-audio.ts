@@ -70,7 +70,7 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
       const title = info.basic_info.title ?? "YouTube audio";
       // Some clients get addresses that YouTube then refuses, so each one is tried before use.
       const probe = await fetchPart(url, 0, 1023, AbortSignal.timeout(8_000));
-      await probe.arrayBuffer().catch(() => undefined);
+      void probe.arrayBuffer().catch(() => undefined);
       console.info("YouTube", client, "stream", probe.status, `${Date.now() - began} ms`);
       if (!probe.ok) {
         reasons.push(`${client}: stream ${probe.status}`);
