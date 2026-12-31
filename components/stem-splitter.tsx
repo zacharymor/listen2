@@ -22,6 +22,9 @@ type Phase =
   | { kind: "error"; message: string }
   | { kind: "done"; title: string };
 
+// Matches the size of the parts that /api/youtube-audio sends.
+const PART_BYTES = 3 * 1024 * 1024;
+
 async function downloadYouTube(link: string, onProgress: (step: string) => void) {
   const parts: Uint8Array[] = [];
   let start = 0;
@@ -38,11 +41,15 @@ async function downloadYouTube(link: string, onProgress: (step: string) => void)
     total = Number(response.headers.get("x-audio-total")) || 0;
     type = response.headers.get("content-type") ?? type;
     title = decodeURIComponent(response.headers.get("x-audio-title") ?? "") || title;
-    limited = response.headers.get("x-audio-limited") === "1";
     const part = new Uint8Array(await response.arrayBuffer());
     if (part.length === 0) break;
     parts.push(part);
     start += part.length;
+    // A short part before the end means YouTube stopped sending: use the start of the song.
+    if (total && start < total && part.length < PART_BYTES) {
+      limited = true;
+      break;
+    }
     if (total) onProgress(`Getting the audio from YouTube (${Math.round((start / total) * 100)}%)`);
   } while (total && start < total);
   return { blob: new Blob(parts as BlobPart[], { type }), title, limited };

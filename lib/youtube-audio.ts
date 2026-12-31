@@ -22,12 +22,7 @@ export type AudioSource = {
   size: number;
   title: string;
   seconds: number;
-  // True when YouTube only allows the first part of the file.
-  limited: boolean;
 };
-
-// What YouTube serves without a proof-of-origin token, a little over a minute of audio.
-const FIRST_BYTES = 1024 * 1024;
 
 let innertube: Promise<Innertube> | undefined;
 const getInnertube = () =>
@@ -56,7 +51,6 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
 
   const yt = await getInnertube();
   const reasons: string[] = [];
-  let limited: AudioSource | undefined;
   for (const client of CLIENTS) {
     try {
       const began = Date.now();
@@ -74,18 +68,15 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
       const url = `${await format.decipher(yt.session.player)}&cpn=${info.cpn}`;
       const mimeType = format.mime_type?.split(";")[0] ?? "audio/mp4";
       const title = info.basic_info.title ?? "YouTube audio";
-      // Without a proof-of-origin token, YouTube gives some clients only the first megabyte or so,
-      // so each client is tried past that point before use.
-      const probeAt = size > FIRST_BYTES + 1024 ? FIRST_BYTES : 0;
-      const probe = await fetchPart(url, probeAt, probeAt + 1023, AbortSignal.timeout(8_000));
+      // Some clients get addresses that YouTube then refuses, so each one is tried before use.
+      const probe = await fetchPart(url, 0, 1023, AbortSignal.timeout(8_000));
       await probe.arrayBuffer().catch(() => undefined);
       console.info("YouTube", client, "stream", probe.status, `${Date.now() - began} ms`);
       if (!probe.ok) {
         reasons.push(`${client}: stream ${probe.status}`);
-        limited ??= { url, mimeType, size: Math.min(size, FIRST_BYTES), title, seconds, limited: true };
         continue;
       }
-      const source: AudioSource = { url, mimeType, size, title, seconds, limited: false };
+      const source: AudioSource = { url, mimeType, size, title, seconds };
       found.set(videoId, { source, at: Date.now() });
       if (reasons.length) console.info("YouTube audio found with", client, "after", reasons);
       return source;
@@ -93,12 +84,6 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
       if (error instanceof AudioError) throw error;
       reasons.push(`${client}: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }
-  if (limited) {
-    // Better than nothing: the start of the song, which covers the demo's first minute.
-    console.warn("YouTube audio limited to its start", videoId, reasons);
-    found.set(videoId, { source: limited, at: Date.now() });
-    return limited;
   }
   console.error("YouTube audio not found", videoId, reasons);
   throw new AudioError("YouTube wouldn't give listen2 the audio for that video.");

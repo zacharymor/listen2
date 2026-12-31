@@ -5,7 +5,7 @@ export const maxDuration = 120;
 
 // Vercel limits a function's response, so the browser asks for the audio in parts.
 const PART_BYTES = 3 * 1024 * 1024;
-// YouTube refuses large ranges from some clients, so each part is fetched in smaller pieces.
+// Fetched in pieces, so that what YouTube allows can be kept when it stops partway.
 const PIECE_BYTES = 512 * 1024;
 
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });
@@ -43,7 +43,13 @@ export async function GET(request: Request) {
             at += bytes.length;
             if (bytes.length === 0 || at > end) break;
             response = await fetchPart(url, at, Math.min(end, at + PIECE_BYTES - 1));
-            if (!response.ok) throw new Error(`YouTube piece at ${at} refused: ${response.status}`);
+            if (!response.ok) {
+              // Without a proof-of-origin token, YouTube stops after about the first megabyte,
+              // a little over a minute of audio. listen2 uses what it was given and stops there.
+              console.warn("YouTube stopped the audio", videoId, at, response.status);
+              await response.body?.cancel();
+              break;
+            }
           }
           controller.close();
         } catch (error) {
@@ -59,7 +65,6 @@ export async function GET(request: Request) {
         "x-audio-total": String(source.size),
         "x-audio-title": encodeURIComponent(source.title),
         "x-audio-seconds": String(source.seconds),
-        "x-audio-limited": source.limited ? "1" : "0",
       },
     });
   } catch (error) {
