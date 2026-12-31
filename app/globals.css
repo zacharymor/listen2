@@ -125,3 +125,41 @@ button:disabled { opacity: 0.6; cursor: progress; }
 @media (max-width: 34rem) { .song { flex-direction: column; align-items: flex-start; } .artwork { width: min(100%, 16rem); } }
 @media (prefers-reduced-motion: reduce) { .waveform span { animation: none; } }
 @media (max-width: 34rem) { .who { display: none; } }
+
+.stems-page { justify-content: flex-start; }
+.stems-page h1 { max-width: 16ch; }
+.splitter { width: 100%; max-width: 46rem; display: grid; gap: 2.5rem; }
+.splitter-form { display: grid; gap: 1.25rem; }
+.splitter-options { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; align-items: flex-end; }
+.field { display: grid; gap: 0.375rem; font-size: 1rem; font-weight: 600; border: 0; padding: 0; min-width: 0; }
+.field legend { padding: 0; margin-bottom: 0.375rem; }
+.field input:not([type="radio"]):not([type="range"]):not([type="file"]) {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0 1.125rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.field-file input { font: inherit; font-weight: 400; }
+.field-small input:not([type="radio"]):not([type="range"]) { width: 7rem; }
+.field input[type="range"] { accent-color: var(--ink); min-width: 12rem; min-height: 2rem; }
+.choice { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 400; }
+.choice input { accent-color: var(--ink); width: 1.1rem; height: 1.1rem; }
+.mixer { display: grid; gap: 1.25rem; padding: clamp(1.25rem, 3vw, 2rem); background: var(--paper); border-radius: 1rem; }
+.mixer h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; }
+.mixer-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.mixer-transport input { flex: 1; min-width: 10rem; accent-color: var(--ink); }
+.times-inline { font-variant-numeric: tabular-nums; }
+.stems { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.stem { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 0.75rem 1rem; border: 2px solid var(--ink); border-radius: 0.75rem; }
+.stem[data-silent="true"] { opacity: 0.45; }
+.stem-name { font-weight: 800; text-transform: capitalize; margin-right: auto; min-width: 5rem; }
+.stem audio { display: none; }
+.button-small { min-height: 2.5rem; padding: 0 1rem; }
+.button[aria-pressed="true"] { background: var(--ink); color: var(--sun); }
+.fine-print { font-size: 0.95rem; max-width: 52ch; opacity: 0.8; }
+a.wordmark { text-decoration: none; }

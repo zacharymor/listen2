@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GoogleButton } from "../components/buttons";
 import { getSession, isLoginConfigured } from "../lib/auth";
@@ -19,6 +20,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         ) : (
           <p className="notice">Sign-up opens soon.</p>
         )}
+        <Link href="/stems">Try the stem splitter demo</Link>
       </div>
     </main>
   );
