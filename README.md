@@ -40,7 +40,7 @@ Spotify has no API for Jams, so listen2 cannot start one or tell whether it is s
 
 `/api/youtube-audio` fetches a video's audio with [youtubei.js](https://github.com/LuanRT/YouTube.js) and hands it to the browser in 3 MB parts, because Vercel limits the size of a function's response. Videos longer than 15 minutes are refused.
 
-The Hugging Face demo runs on shared free GPUs, so it can queue, and each visitor has a daily allowance of GPU time. Set `NEXT_PUBLIC_STEM_SPACE` to use another copy of the demo, such as one you run yourself.
+The Hugging Face demo runs on shared free GPUs, so it can queue, and each visitor has a daily allowance of GPU time. Set `HF_TOKEN` to a Hugging Face access token to split through `/api/stems` with that key's larger GPU allowance: the browser uploads the clip to the demo, and the server runs the split with the key, so the key never reaches the browser. Without it, the browser calls the demo anonymously. Every visitor's splits then count against the key's allowance. Set `NEXT_PUBLIC_STEM_SPACE` to use another copy of the demo, such as one you run yourself.
 
 `npm test` runs the login flow against stand-ins for Google and Spotify. Vercel updates the database tables before each build.
 
