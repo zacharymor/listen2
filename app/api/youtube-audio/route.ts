@@ -59,6 +59,7 @@ export async function GET(request: Request) {
         "x-audio-total": String(source.size),
         "x-audio-title": encodeURIComponent(source.title),
         "x-audio-seconds": String(source.seconds),
+        "x-audio-limited": source.limited ? "1" : "0",
       },
     });
   } catch (error) {

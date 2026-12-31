@@ -28,6 +28,7 @@ async function downloadYouTube(link: string, onProgress: (step: string) => void)
   let total = 0;
   let type = "audio/mp4";
   let title = "YouTube audio";
+  let limited = false;
   do {
     const response = await fetch(`/api/youtube-audio?${new URLSearchParams({ url: link, start: String(start) })}`);
     if (!response.ok) {
@@ -37,20 +38,27 @@ async function downloadYouTube(link: string, onProgress: (step: string) => void)
     total = Number(response.headers.get("x-audio-total")) || 0;
     type = response.headers.get("content-type") ?? type;
     title = decodeURIComponent(response.headers.get("x-audio-title") ?? "") || title;
+    limited = response.headers.get("x-audio-limited") === "1";
     const part = new Uint8Array(await response.arrayBuffer());
     if (part.length === 0) break;
     parts.push(part);
     start += part.length;
     if (total) onProgress(`Getting the audio from YouTube (${Math.round((start / total) * 100)}%)`);
   } while (total && start < total);
-  return { blob: new Blob(parts as BlobPart[], { type }), title };
+  return { blob: new Blob(parts as BlobPart[], { type }), title, limited };
 }
 
-async function clip(blob: Blob, startSeconds: number, seconds: number) {
+async function clip(blob: Blob, startSeconds: number, seconds: number, limited: boolean) {
   const context = new AudioContext();
   try {
     const audio = await context.decodeAudioData(await blob.arrayBuffer());
-    if (startSeconds >= audio.duration) throw new Error("The start time is after the end of the song.");
+    if (startSeconds >= audio.duration) {
+      throw new Error(
+        limited
+          ? `YouTube only let listen2 have the first ${Math.floor(audio.duration)} seconds of this video, so start before that.`
+          : "The start time is after the end of the song.",
+      );
+    }
     const from = Math.floor(startSeconds * audio.sampleRate);
     const to = Math.min(audio.length, from + Math.floor(seconds * audio.sampleRate));
     const channels = Array.from({ length: Math.min(audio.numberOfChannels, 2) }, (_, i) =>
@@ -61,7 +69,7 @@ async function clip(blob: Blob, startSeconds: number, seconds: number) {
       seconds: Math.max(1, Math.ceil((to - from) / audio.sampleRate)),
     };
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith("The start time")) throw error;
+    if (error instanceof Error && /start time|start before/.test(error.message)) throw error;
     throw new Error("Your browser couldn't read that audio. Try another file or link.");
   } finally {
     void context.close();
@@ -137,9 +145,9 @@ export function StemSplitter() {
     setStems([]);
     try {
       step(file ? "Reading your file" : "Getting the audio from YouTube");
-      const source = file ? { blob: file as Blob, title: file.name } : await downloadYouTube(link, step);
+      const source = file ? { blob: file as Blob, title: file.name, limited: false } : await downloadYouTube(link, step);
       step("Cutting your clip");
-      const { wav, seconds } = await clip(source.blob, startSeconds, length);
+      const { wav, seconds } = await clip(source.blob, startSeconds, length, source.limited);
       setStems(await separate(wav, seconds, model, step));
       setPhase({ kind: "done", title: source.title });
     } catch (error) {
