@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ConnectSpotifyButton, DisconnectSpotifyButton, SignOutButton } from "../../components/buttons";
 import { Jam } from "../../components/jam";
@@ -23,6 +24,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     <>
       <header className="bar">
         <span className="wordmark">listen2</span>
+        <Link href="/stems">Stem splitter</Link>
         <span className="who">{session.user.email}</span>
         <SignOutButton />
       </header>
