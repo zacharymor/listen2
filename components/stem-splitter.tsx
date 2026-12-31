@@ -98,8 +98,8 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
       if (message.stage === "error") {
         const text = typeof message.message === "string" ? message.message : "";
         throw new Error(
-          /quota|GPU/i.test(text)
-            ? "Stem Fission's free GPU time for today is used up on this network. Try again later."
+          /quota/i.test(text)
+            ? `Hugging Face's free GPU allowance for this network has run out for now. Try again later. (${text})`
             : text || "Stem Fission couldn't split that clip.",
         );
       }
