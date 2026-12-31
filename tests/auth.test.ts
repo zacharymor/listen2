@@ -162,12 +162,18 @@ test("Spotify can be disconnected without losing the account", async () => {
   expect(db.user).toHaveLength(1);
 });
 
-test("connecting Spotify asks for permission to read the current song", async () => {
+test("connecting Spotify asks for permission to read the current song and play music", async () => {
   const ana = new Browser();
   await ana.signIn();
   const response = await ana.request("/api/auth/link-social", { provider: "spotify" });
   const url = new URL((await response.json()).url);
-  expect(url.searchParams.get("scope")).toBe("user-read-currently-playing");
+  expect(url.searchParams.get("scope")?.split(" ").sort()).toEqual([
+    "streaming",
+    "user-modify-playback-state",
+    "user-read-currently-playing",
+    "user-read-email",
+    "user-read-private",
+  ]);
 });
 
 test("an account connected before the permission existed gains it by connecting again", async () => {

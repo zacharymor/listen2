@@ -49,7 +49,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           <>
             <div className="stage">
               <div className="stage-song">
-                <NowPlaying initial={await getNowPlaying()} />
+                <NowPlaying
+                  initial={await getNowPlaying()}
+                  accountId={connection.accountId}
+                  canPlay={connection.canPlay}
+                />
               </div>
               <Jam initial={session.user.jamLink ?? null} />
             </div>

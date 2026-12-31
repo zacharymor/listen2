@@ -102,9 +102,26 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .waveform span[data-played="true"] { opacity: 1; }
 @keyframes sway { to { transform: scaleY(0.6); } }
 .times { display: flex; justify-content: space-between; margin-top: 0.75rem; font-variant-numeric: tabular-nums; }
+.controls { display: flex; align-items: center; justify-content: center; gap: 1.25rem; }
+.controls button { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; padding: 0; border: 0; border-radius: 50%; background: none; }
+.controls .toggle { width: 5rem; height: 5rem; background: var(--ink); color: var(--sun); }
+.controls svg { width: 55%; }
+.controls button:disabled { opacity: 0.35; cursor: default; }
+.player > .button { justify-self: center; }
+.allow { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; max-width: none; }
+.search { width: 100%; max-width: 44rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.search form { display: flex; gap: 0.75rem; }
+.search input { flex: 1; min-width: 0; min-height: 3.25rem; padding: 0 1.5rem; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); color: inherit; font: inherit; }
+.search ul { list-style: none; padding: 0; }
+.search li { display: flex; align-items: center; gap: 1rem; border-bottom: 2px solid var(--ink); }
+.result { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; padding: 0.75rem 0; border: 0; background: none; text-align: left; }
+.result:disabled { cursor: default; }
+.result img { width: 3.5rem; height: 3.5rem; flex: none; border-radius: 2px; }
+.result > span { display: grid; min-width: 0; }
+.result span > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage { width: 100%; display: grid; gap: clamp(2rem, 4vw, 4rem); }
 .stage-song { display: grid; justify-items: start; align-content: center; gap: 1.75rem; min-width: 0; }
-.jam { display: grid; justify-items: start; align-content: end; gap: 0.5rem; max-width: 22rem; font-size: 1rem; }
+.jam { display: grid; justify-items: start; align-content: start; gap: 0.5rem; max-width: 22rem; font-size: 1rem; }
 .jam h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
 .jam form { width: 100%; display: grid; gap: 0.875rem; }
 .jam input {
