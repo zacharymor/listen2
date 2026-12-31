@@ -5,6 +5,8 @@ export const maxDuration = 120;
 
 // Vercel limits a function's response, so the browser asks for the audio in parts.
 const PART_BYTES = 3 * 1024 * 1024;
+// YouTube refuses large ranges from some clients, so each part is fetched in smaller pieces.
+const PIECE_BYTES = 512 * 1024;
 
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });
 
@@ -17,24 +19,44 @@ export async function GET(request: Request) {
 
   try {
     let source = await findAudio(videoId);
-    const end = source.size ? Math.min(start + PART_BYTES, source.size) - 1 : start + PART_BYTES - 1;
-    let response = await fetchPart(source.url, start, end);
-    if (response.status === 403 || response.status === 410) {
+    const end = Math.min(start + PART_BYTES, source.size || start + PART_BYTES) - 1;
+    let first = await fetchPart(source.url, start, Math.min(end, start + PIECE_BYTES - 1));
+    if (first.status === 403 || first.status === 410) {
       // The stored address ran out: look it up again once.
       forget(videoId);
       source = await findAudio(videoId);
-      response = await fetchPart(source.url, start, end);
+      first = await fetchPart(source.url, start, Math.min(end, start + PIECE_BYTES - 1));
     }
-    if (!response.ok || !response.body) {
-      console.error("YouTube stream refused", videoId, response.status);
+    if (!first.ok || !first.body) {
+      console.error("YouTube stream refused", videoId, start, first.status);
       return fail("YouTube wouldn't give listen2 the audio for that video.", 502);
     }
-    const total = source.size;
-    return new Response(response.body, {
+    const url = source.url;
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          let response: Response = first;
+          let at = start;
+          while (true) {
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            controller.enqueue(bytes);
+            at += bytes.length;
+            if (bytes.length === 0 || at > end) break;
+            response = await fetchPart(url, at, Math.min(end, at + PIECE_BYTES - 1));
+            if (!response.ok) throw new Error(`YouTube piece at ${at} refused: ${response.status}`);
+          }
+          controller.close();
+        } catch (error) {
+          console.error("YouTube stream broke", videoId, error);
+          controller.error(error);
+        }
+      },
+    });
+    return new Response(body, {
       headers: {
         "content-type": source.mimeType,
         "cache-control": "no-store",
-        "x-audio-total": String(total),
+        "x-audio-total": String(source.size),
         "x-audio-title": encodeURIComponent(source.title),
         "x-audio-seconds": String(source.seconds),
       },
