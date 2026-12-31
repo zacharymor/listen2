@@ -1,6 +1,6 @@
 import "server-only";
 import vm from "node:vm";
-import { Innertube, Platform, UniversalCache, type Types } from "youtubei.js";
+import { Constants, Innertube, Platform, UniversalCache, type Types } from "youtubei.js";
 
 // YouTube scrambles stream addresses with code from its own player script. youtubei.js finds
 // that code; this runs it in a separate context with a time limit.
@@ -54,7 +54,14 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
       const format = info.chooseFormat({ type: "audio", quality: "best", format: "mp4" });
       const size = Number(format.content_length ?? 0);
       if (size > MAX_BYTES) throw new AudioError("That video's audio is too large for the demo.", 400);
-      const url = await format.decipher(yt.session.player);
+      const url = `${await format.decipher(yt.session.player)}&cpn=${info.cpn}`;
+      // Some clients get addresses that YouTube then refuses, so each one is tried before use.
+      const probe = await fetchPart(url, 0, 1023);
+      await probe.body?.cancel();
+      if (!probe.ok) {
+        reasons.push(`${client}: stream ${probe.status}`);
+        continue;
+      }
       const source: AudioSource = {
         url,
         mimeType: format.mime_type?.split(";")[0] ?? "audio/mp4",
@@ -63,6 +70,7 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
         seconds,
       };
       found.set(videoId, { source, at: Date.now() });
+      if (reasons.length) console.info("YouTube audio found with", client, "after", reasons);
       return source;
     } catch (error) {
       if (error instanceof AudioError) throw error;
@@ -71,6 +79,11 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
   }
   console.error("YouTube audio not found", videoId, reasons);
   throw new AudioError("YouTube wouldn't give listen2 the audio for that video.");
+}
+
+// YouTube's own range parameter, as youtubei.js uses, rather than a Range header.
+export function fetchPart(url: string, start: number, end: number) {
+  return fetch(`${url}&range=${start}-${end}`, { headers: Constants.STREAM_HEADERS });
 }
 
 export function forget(videoId: string) {

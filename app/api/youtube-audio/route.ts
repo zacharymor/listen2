@@ -1,4 +1,4 @@
-import { AudioError, findAudio, forget, MAX_BYTES } from "../../../lib/youtube-audio";
+import { AudioError, fetchPart, findAudio, forget, MAX_BYTES } from "../../../lib/youtube-audio";
 import { parseYouTubeId } from "../../../lib/youtube";
 
 export const maxDuration = 60;
@@ -18,18 +18,18 @@ export async function GET(request: Request) {
   try {
     let source = await findAudio(videoId);
     const end = source.size ? Math.min(start + PART_BYTES, source.size) - 1 : start + PART_BYTES - 1;
-    let response = await fetch(source.url, { headers: { range: `bytes=${start}-${end}` } });
+    let response = await fetchPart(source.url, start, end);
     if (response.status === 403 || response.status === 410) {
       // The stored address ran out: look it up again once.
       forget(videoId);
       source = await findAudio(videoId);
-      response = await fetch(source.url, { headers: { range: `bytes=${start}-${end}` } });
+      response = await fetchPart(source.url, start, end);
     }
     if (!response.ok || !response.body) {
       console.error("YouTube stream refused", videoId, response.status);
       return fail("YouTube wouldn't give listen2 the audio for that video.", 502);
     }
-    const total = source.size || Number(response.headers.get("content-range")?.split("/")[1]) || 0;
+    const total = source.size;
     return new Response(response.body, {
       headers: {
         "content-type": source.mimeType,
