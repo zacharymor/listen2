@@ -86,7 +86,14 @@ export async function findAudio(videoId: string): Promise<AudioSource> {
     }
   }
   console.error("YouTube audio not found", videoId, reasons);
-  throw new AudioError("YouTube wouldn't give listen2 the audio for that video.");
+  if (reasons.some((reason) => /not a bot/i.test(reason))) {
+    // YouTube asks servers it doesn't trust to sign in. listen2 doesn't try to get past that.
+    throw new AudioError(
+      "YouTube is blocking listen2 right now, so links aren't working. Upload the song's audio file instead.",
+      503,
+    );
+  }
+  throw new AudioError("YouTube wouldn't give listen2 the audio for that video. Try uploading the song's audio file instead.");
 }
 
 // YouTube's own range parameter, as youtubei.js uses, rather than a Range header.

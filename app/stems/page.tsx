@@ -18,13 +18,14 @@ export default function Stems() {
       <main className="account stems-page">
         <h1>Split a song into stems</h1>
         <p className="lead">
-          Paste a YouTube link and listen2 sends a clip of it to Stem Fission, Meta&rsquo;s new open model on
-          Hugging Face, which splits it into vocals, drums, bass and everything else.
+          Upload a song, or paste a YouTube link, and listen2 sends a clip of it to Stem Fission, Meta&rsquo;s new
+          open model on Hugging Face, which splits it into vocals, drums, bass and everything else.
         </p>
         <StemSplitter />
         <p className="fine-print">
           This is a demo. It uses Stem Fission&rsquo;s free public demo on Hugging Face, so it can be slow when the
-          demo is busy. Only split music you have the right to use.
+          demo is busy. YouTube sometimes blocks listen2, and only sends the first minute of a song when it
+          doesn&rsquo;t, so uploading the audio file works best. Only split music you have the right to use.
         </p>
       </main>
     </>
