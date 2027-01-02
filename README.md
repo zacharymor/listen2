@@ -44,6 +44,14 @@ Spotify has no API for Jams, so listen2 cannot start one or tell whether it is s
 
 The Hugging Face demo runs on shared free GPUs, so it can queue, and each visitor has a daily allowance of GPU time. Set `HF_TOKEN` to a Hugging Face access token to split through `/api/stems` with that key's larger GPU allowance: the browser uploads the clip to the demo, and the server runs the split with the key, so the key never reaches the browser. Without it, the browser calls the demo anonymously. Every visitor's splits then count against the key's allowance. Set `NEXT_PUBLIC_STEM_SPACE` to use another copy of the demo, such as one you run yourself.
 
-`npm test` runs the login flow against stand-ins for Google and Spotify. Vercel updates the database tables before each build.
+## Sound match
+
+`/sounds` compares a person's own audio files by sound. The browser runs LAION's [CLAP music model](https://huggingface.co/laion/larger_clap_music_and_speech) (Apache 2.0, in the ONNX version from `Xenova/larger_clap_music_and_speech`) with Transformers.js, so it needs no key and no GPU, and the audio is never uploaded. Only the title, length, file hash and a 512-number fingerprint are saved, in the `song` table. The files stay in the browser's IndexedDB for playback.
+
+`lib/sonic.ts` ranks matches by how closely the fingerprints point the same way, after taking away what all music shares. That average, and the spread used for genre and mood guesses, come from 120 clips of the GTZAN set. On those clips the closest match had the same genre 92% of the time, and the genre guess was right 60% of the time.
+
+Spotify's [developer policy](https://developer.spotify.com/policy) forbids feeding its content into machine learning models, so nothing from Spotify may be used here.
+
+`npm test` runs the login flow against stand-ins for Google and Spotify. Vercel updates the database tables before each production build. Preview builds share the live database and leave it alone.
 
 Google and Spotify only return to the addresses registered above, so sign-in does not work on Vercel preview URLs.

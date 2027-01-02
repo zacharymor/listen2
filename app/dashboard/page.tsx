@@ -24,6 +24,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     <>
       <header className="bar">
         <span className="wordmark">listen2</span>
+        <Link href="/sounds">Sound match</Link>
         <Link href="/stems">Stem splitter</Link>
         <span className="who">{session.user.email}</span>
         <SignOutButton />
