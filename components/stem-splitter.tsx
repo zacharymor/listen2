@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseYouTubeId } from "../lib/youtube";
 import { progressText, SPACE, stemError, stemUrls, type StemName } from "../lib/stem-fission";
+import { fileTitle, MAX_SPLIT_SECONDS, type Quality, type SplitState } from "../lib/split";
 import { restoreVolumes } from "../lib/stem-volumes";
 import { encodeWav, parseClock } from "../lib/wav";
 
-// The public Stem Fission demo on Hugging Face runs on shared, free GPUs, so a busy day means a
+// With listen2's own GPUs set up, whole songs are split on Google Cloud (see gpu/). Otherwise clips go to
+// the public Stem Fission demo on Hugging Face, which runs on shared, free GPUs, so a busy day means a
 // wait in its queue. Anonymous visitors get a small daily allowance of GPU time; when listen2 has
 // its own Hugging Face key, the split goes through listen2's server and uses that key's allowance.
 type Stem = { name: StemName; url: string };
+type StemFile = "wav" | "flac";
 
 const MODELS = [
   { id: "v1-Large", label: "Best quality" },
@@ -161,21 +164,78 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
   throw new Error(last ? `Stem Fission stopped: ${last}` : "Stem Fission stopped before it finished.");
 }
 
+const QUALITIES: { id: Quality; label: string }[] = [
+  { id: "highest", label: "Best quality" },
+  { id: "medium", label: "Faster" },
+];
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function ask<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.error ?? "listen2 couldn't reach the splitter.");
+  return body as T;
+}
+
+// Splits on listen2's own GPUs: sends the song to a private bucket, starts the GPUs, and asks how far they are.
+async function separateOnOwnGpus(wav: Blob, title: string, quality: Quality, onProgress: (step: string) => void) {
+  onProgress("Sending your song");
+  const { id, upload } = await ask<{ id: string; upload: { url: string; headers: Record<string, string> } }>("/api/split", {
+    method: "POST",
+  });
+  const sent = await fetch(upload.url, { method: "PUT", headers: upload.headers, body: wav });
+  if (!sent.ok) throw new Error("Couldn't send your song. Please try again.");
+
+  onProgress("Starting the GPUs");
+  const { run } = await ask<{ run: string }>(`/api/split/${id}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ quality }),
+  });
+  let misses = 0;
+  while (true) {
+    await wait(4000);
+    let status: SplitState & { stems?: Stem[] };
+    try {
+      status = await ask(`/api/split/${id}?${new URLSearchParams({ run, title })}`);
+      misses = 0;
+    } catch (error) {
+      // The GPUs carry on, so one failed check doesn't end the split.
+      if (++misses === 5) throw error;
+      continue;
+    }
+    if (status.state === "failed") throw new Error(status.error);
+    if (status.state === "working") onProgress(status.text);
+    if (status.state === "done") return status.stems ?? [];
+  }
+}
+
 export function StemSplitter() {
   const [link, setLink] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [start, setStart] = useState("0:00");
   const [length, setLength] = useState(30);
   const [model, setModel] = useState(MODELS[0]!.id);
+  const [ownGpus, setOwnGpus] = useState(false);
+  const [whole, setWhole] = useState(true);
+  const [quality, setQuality] = useState<Quality>("highest");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [stems, setStems] = useState<Stem[]>([]);
 
   // Frees the stems' memory when they are replaced or the page closes.
   useEffect(() => () => stems.forEach((stem) => stem.url.startsWith("blob:") && URL.revokeObjectURL(stem.url)), [stems]);
 
+  useEffect(() => {
+    void ask<{ enabled: boolean }>("/api/split")
+      .then((body) => setOwnGpus(body.enabled))
+      .catch(() => undefined);
+  }, []);
+
   async function run(event: FormEvent) {
     event.preventDefault();
-    const startSeconds = parseClock(start);
+    const wholeSong = ownGpus && whole;
+    const startSeconds = wholeSong ? 0 : parseClock(start);
     if (startSeconds === null) return setPhase({ kind: "error", message: "Type the start time like 1:05." });
     if (!file && !parseYouTubeId(link)) {
       return setPhase({ kind: "error", message: "Pick an audio file, or paste a YouTube video link." });
@@ -185,9 +245,15 @@ export function StemSplitter() {
     try {
       step(file ? "Reading your file" : "Getting the audio from YouTube");
       const source = file ? { blob: file as Blob, title: file.name, limited: false } : await downloadYouTube(link, step);
-      step("Cutting your clip");
-      const { wav, seconds } = await clip(source.blob, startSeconds, length, source.limited);
-      setStems(await separate(wav, seconds, model, step));
+      step(wholeSong ? "Reading the song" : "Cutting your clip");
+      // One second more than allowed, so that a song that is too long is refused and not cut short.
+      const { wav, seconds } = await clip(source.blob, startSeconds, wholeSong ? MAX_SPLIT_SECONDS + 1 : length, source.limited);
+      if (wholeSong && seconds > MAX_SPLIT_SECONDS) {
+        throw new Error(`Songs can be up to ${MAX_SPLIT_SECONDS / 60} minutes long. Turn off "Whole song" to split a part of it.`);
+      }
+      setStems(
+        ownGpus ? await separateOnOwnGpus(wav, source.title, quality, step) : await separate(wav, seconds, model, step),
+      );
       setPhase({ kind: "done", title: source.title });
     } catch (error) {
       setPhase({ kind: "error", message: error instanceof Error ? error.message : "That didn't work. Please try again." });
@@ -221,34 +287,44 @@ export function StemSplitter() {
             disabled={busy}
           />
         </label>
+        {ownGpus && (
+          <label className="choice">
+            <input type="checkbox" checked={whole} onChange={(event) => setWhole(event.target.checked)} disabled={busy} />
+            Whole song
+          </label>
+        )}
         <div className="splitter-options">
-          <label className="field field-small">
-            <span>Start at</span>
-            <input value={start} onChange={(event) => setStart(event.target.value)} disabled={busy} />
-          </label>
-          <label className="field field-small">
-            <span>Length: {length} seconds</span>
-            <input
-              type="range"
-              min={10}
-              max={60}
-              step={5}
-              value={length}
-              onChange={(event) => setLength(Number(event.target.value))}
-              disabled={busy}
-            />
-          </label>
+          {!(ownGpus && whole) && (
+            <>
+              <label className="field field-small">
+                <span>Start at</span>
+                <input value={start} onChange={(event) => setStart(event.target.value)} disabled={busy} />
+              </label>
+              <label className="field field-small">
+                <span>Length: {length} seconds</span>
+                <input
+                  type="range"
+                  min={10}
+                  max={60}
+                  step={5}
+                  value={length}
+                  onChange={(event) => setLength(Number(event.target.value))}
+                  disabled={busy}
+                />
+              </label>
+            </>
+          )}
           <fieldset className="field field-small" disabled={busy}>
-            <legend>Model</legend>
+            <legend>{ownGpus ? "Quality" : "Model"}</legend>
             <div className="row">
-              {MODELS.map((option) => (
+              {(ownGpus ? QUALITIES : MODELS).map((option) => (
                 <label key={option.id} className="choice">
                   <input
                     type="radio"
                     name="model"
                     value={option.id}
-                    checked={model === option.id}
-                    onChange={() => setModel(option.id)}
+                    checked={(ownGpus ? quality : model) === option.id}
+                    onChange={() => (ownGpus ? setQuality(option.id as Quality) : setModel(option.id))}
                   />
                   {option.label}
                 </label>
@@ -265,12 +341,12 @@ export function StemSplitter() {
         {phase.kind === "error" && <p role="alert" className="notice">{phase.message}</p>}
       </form>
 
-      {phase.kind === "done" && stems.length > 0 && <Mixer title={phase.title} stems={stems} />}
+      {phase.kind === "done" && stems.length > 0 && <Mixer title={phase.title} stems={stems} file={ownGpus ? "flac" : "wav"} />}
     </div>
   );
 }
 
-function Mixer({ title, stems }: { title: string; stems: Stem[] }) {
+function Mixer({ title, stems, file }: { title: string; stems: Stem[]; file: StemFile }) {
   const players = useRef<Partial<Record<StemName, HTMLAudioElement | null>>>({});
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -306,7 +382,7 @@ function Mixer({ title, stems }: { title: string; stems: Stem[] }) {
   }
 
   const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-  const base = title.replace(/\.[a-z0-9]+$/i, "").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "song";
+  const base = fileTitle(title);
 
   return (
     <section className="mixer" aria-label="Stems">
@@ -348,7 +424,7 @@ function Mixer({ title, stems }: { title: string; stems: Stem[] }) {
             >
               Solo
             </button>
-            <a className="button-text" href={stem.url} download={`${base} - ${stem.name}.wav`}>
+            <a className="button-text" href={stem.url} download={`${base} - ${stem.name}.${file}`}>
               Download
             </a>
             <audio

@@ -9,3 +9,5 @@ next-env.d.ts
 
 # Copied from node_modules by scripts/copy-ort.ts
 /public/ort/
+
+__pycache__/
