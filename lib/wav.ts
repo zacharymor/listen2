@@ -38,3 +38,27 @@ export function parseClock(text: string): number | null {
   if (parts.length > 3 || parts.some((part) => !/^\d{1,3}$/.test(part))) return null;
   return parts.reduce((total, part) => total * 60 + Number(part), 0);
 }
+
+export type Pcm = { sampleRate: number; channels: number; samples: Int16Array };
+
+// Reads a 16-bit PCM WAV, sample for sample. Returns null for any other kind of file.
+export function decodeWav(buffer: ArrayBuffer): Pcm | null {
+  const view = new DataView(buffer);
+  const text = (at: number) => String.fromCharCode(...new Uint8Array(buffer, at, 4));
+  if (view.byteLength < 12 || text(0) !== "RIFF" || text(8) !== "WAVE") return null;
+  let format: { channels: number; sampleRate: number } | null = null;
+  for (let at = 12; at + 8 <= view.byteLength; ) {
+    const size = view.getUint32(at + 4, true);
+    const body = at + 8;
+    if (text(at) === "fmt " && body + 16 <= view.byteLength) {
+      if (view.getUint16(body, true) !== 1 || view.getUint16(body + 14, true) !== 16) return null;
+      format = { channels: view.getUint16(body + 2, true), sampleRate: view.getUint32(body + 4, true) };
+    }
+    if (text(at) === "data" && format) {
+      const count = Math.floor(Math.min(size, view.byteLength - body) / 2);
+      return { ...format, samples: new Int16Array(buffer.slice(body, body + count * 2)) };
+    }
+    at = body + size + (size % 2);
+  }
+  return null;
+}
