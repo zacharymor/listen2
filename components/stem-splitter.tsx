@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseYouTubeId } from "../lib/youtube";
+import { progressText, SPACE, stemError, stemUrls, type StemName } from "../lib/stem-fission";
 import { encodeWav, parseClock } from "../lib/wav";
 
-// The public Stem Fission demo on Hugging Face. It runs on shared, free GPUs, so a busy day means
-// a wait in its queue, and each visitor gets a daily allowance of GPU time.
-const SPACE = process.env.NEXT_PUBLIC_STEM_SPACE ?? "hugging-apps/stem-fission";
-const STEMS = ["vocals", "drums", "bass", "other"] as const;
-type StemName = (typeof STEMS)[number];
+// The public Stem Fission demo on Hugging Face runs on shared, free GPUs, so a busy day means a
+// wait in its queue. Anonymous visitors get a small daily allowance of GPU time; when listen2 has
+// its own Hugging Face key, the split goes through listen2's server and uses that key's allowance.
 type Stem = { name: StemName; url: string };
 
 const MODELS = [
@@ -83,53 +82,74 @@ async function clip(blob: Blob, startSeconds: number, seconds: number, limited: 
   }
 }
 
+// Kept in the page, so that playback and downloads still work after the demo's files expire.
+async function keep(stems: Stem[]) {
+  return Promise.all(
+    stems.map(async (stem) => ({
+      ...stem,
+      url: await fetch(stem.url)
+        .then((response) => (response.ok ? response.blob() : Promise.reject()))
+        .then((blob) => URL.createObjectURL(blob))
+        .catch(() => stem.url),
+    })),
+  );
+}
+
 async function separate(wav: Blob, seconds: number, model: string, onProgress: (step: string) => void) {
-  const { Client, handle_file } = await import("@gradio/client");
+  const { Client, FileData, handle_file } = await import("@gradio/client");
   onProgress("Connecting to Stem Fission");
   // Status events are off by default; they carry queue position, progress and errors.
   const app = await Client.connect(SPACE, { events: ["data", "status"] });
   // The demo takes 10 to 60 seconds; a shorter clip is padded with nothing.
   const length = Math.min(60, Math.max(10, seconds));
-  const job = app.submit("/separate", [handle_file(new File([wav], "clip.wav", { type: "audio/wav" })), model, "high", length]);
+  const clipFile = new File([wav], "clip.wav", { type: "audio/wav" });
+
+  const server = await fetch("/api/stems")
+    .then((response) => response.json())
+    .then((body) => Boolean(body?.enabled))
+    .catch(() => false);
+
+  if (server && app.config) {
+    onProgress("Sending your clip to Stem Fission");
+    const [uploaded] = (await app.upload([new FileData({ path: "", blob: clipFile, orig_name: "clip.wav" })], app.config.root)) ?? [];
+    if (!uploaded?.path) throw new Error("Couldn't send your clip to Stem Fission.");
+    const response = await fetch("/api/stems", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path: uploaded.path, model, length }),
+    });
+    if (!response.ok || !response.body) throw new Error("listen2 couldn't reach Stem Fission.");
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === "status") onProgress(event.text);
+        if (event.type === "error") throw new Error(event.message);
+        if (event.type === "done") return keep(event.stems);
+      }
+    }
+    throw new Error("Stem Fission stopped before it finished.");
+  }
+
+  const job = app.submit("/separate", [handle_file(clipFile), model, "high", length]);
   let last = "";
   for await (const message of job) {
     if (message.type === "status") {
       if (typeof message.message === "string" && message.message) last = message.message;
-      if (message.stage === "error") {
-        const text = typeof message.message === "string" ? message.message : "";
-        throw new Error(
-          /quota/i.test(text)
-            ? "Hugging Face's free GPU allowance for your network has run out for now. Try again later."
-            : text || "Stem Fission couldn't split that clip.",
-        );
-      }
-      if (message.stage === "pending" && message.position) {
-        onProgress(`Waiting in Stem Fission's queue (number ${message.position + 1})`);
-      } else if (message.stage === "pending" || message.stage === "generating") {
-        const progress = message.progress_data?.[0];
-        const percent =
-          progress?.index != null && progress.length ? ` (${Math.round((progress.index / progress.length) * 100)}%)` : "";
-        onProgress(`Splitting the song${percent}`);
-      }
+      if (message.stage === "error") throw new Error(stemError(last));
+      if (message.stage === "pending" || message.stage === "generating") onProgress(progressText(message));
     }
     if (message.type === "data") {
-      // The demo returns each stem as a component update, with the file under "value".
-      type StemFile = { url?: string } | null;
-      const files = message.data as (StemFile | { value?: StemFile })[];
-      const stems: Stem[] = [];
-      for (const [i, name] of STEMS.entries()) {
-        const item = files[i];
-        const url = (item && "value" in item ? item.value : (item as StemFile))?.url;
-        if (!url) continue;
-        // Kept in the page, so that playback and downloads still work after the demo's files expire.
-        const local = await fetch(url)
-          .then((response) => (response.ok ? response.blob() : Promise.reject()))
-          .then((blob) => URL.createObjectURL(blob))
-          .catch(() => url);
-        stems.push({ name, url: local });
-      }
+      const stems = stemUrls(message.data);
       if (stems.length === 0) throw new Error("Stem Fission didn't send any stems back.");
-      return stems;
+      return keep(stems);
     }
   }
   throw new Error(last ? `Stem Fission stopped: ${last}` : "Stem Fission stopped before it finished.");
