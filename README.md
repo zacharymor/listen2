@@ -38,11 +38,11 @@ Spotify has no API for Jams, so listen2 cannot start one or tell whether it is s
 
 ## Stem splitter demo
 
-`/stems` takes a YouTube link or an audio file, cuts a clip of 10 to 60 seconds in the browser, and sends it to the public [Stem Fission](https://huggingface.co/facebook/stem-fission) demo on Hugging Face (`hugging-apps/stem-fission`), which returns vocals, drums, bass and other. The page plays them together with mute and solo, and offers each as a WAV download.
+`/stems` takes a YouTube link or an audio file, cuts a clip of 10 to 60 seconds in the browser, and sends it to the public [Stem Fission](https://huggingface.co/facebook/stem-fission) demo on Hugging Face (`mrfakename/stem-fission`), which returns vocals, drums, bass and other. The page plays them together with mute and solo, and offers each as a WAV download.
 
 `/api/youtube-audio` fetches a video's audio with [youtubei.js](https://github.com/LuanRT/YouTube.js) and hands it to the browser in 3 MB parts, because Vercel limits the size of a function's response. Videos longer than 15 minutes are refused.
 
-The Hugging Face demo runs on shared free GPUs, so it can queue, and each visitor has a daily allowance of GPU time. Set `HF_TOKEN` to a Hugging Face access token to split through `/api/stems` with that key's larger GPU allowance: the browser uploads the clip to the demo, and the server runs the split with the key, so the key never reaches the browser. Without it, the browser calls the demo anonymously. Every visitor's splits then count against the key's allowance. Set `NEXT_PUBLIC_STEM_SPACE` to use another copy of the demo, such as one you run yourself.
+The Hugging Face demo runs on shared free GPUs, so it can queue, and each visitor has a daily allowance of GPU time. Set `HF_TOKEN` to a Hugging Face access token to split through `/api/stems` with that key's larger GPU allowance: the browser uploads the clip to the demo, and the server runs the split with the key, so the key never reaches the browser. Without it, the browser calls the demo anonymously. Every visitor's splits then count against the key's allowance. Set `NEXT_PUBLIC_STEM_SPACE` to use another copy of the demo, such as one you run yourself. It must take the same inputs, and scale the audio to the -1 to 1 range before the model: `hugging-apps/stem-fission` does not, and its vocals come out in the wrong stem.
 
 ## Sound match
 
