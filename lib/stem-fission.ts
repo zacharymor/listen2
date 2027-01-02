@@ -1,21 +1,25 @@
 // Shared by the page and the server: the public Stem Fission demo on Hugging Face and what it returns.
-export const SPACE = process.env.NEXT_PUBLIC_STEM_SPACE ?? "hugging-apps/stem-fission";
+export const SPACE = process.env.NEXT_PUBLIC_STEM_SPACE ?? "mrfakename/stem-fission";
 export const STEMS = ["vocals", "drums", "bass", "other"] as const;
 export type StemName = (typeof STEMS)[number];
 export const MODELS = ["v1-Large", "v1-Small"] as const;
 
-type StemFile = { url?: string } | null;
+// What the demo's /separate takes. It scales the audio the way the model expects and keeps each stem
+// at its real volume. Not every demo does: some hand the model raw 16-bit numbers, which are
+// thousands of times too loud, and the vocals then end up in "other".
+export function stemInputs<File>(file: File, model: (typeof MODELS)[number]) {
+  const quality = model === "v1-Large" ? "Best" : "Fast";
+  return [file, "Vocals, drums, bass and other", quality, false, "WAV 16-bit", "Auto", "Auto", "Auto"];
+}
 
-// The demo returns each stem as a component update, with the file under "value".
+// The demo returns its mixer, then the stems' files in the order of STEMS, then details of the run.
 export function stemUrls(data: unknown): { name: StemName; url: string }[] {
-  const files = (Array.isArray(data) ? data : []) as (StemFile | { value?: StemFile })[];
-  const stems: { name: StemName; url: string }[] = [];
-  for (const [i, name] of STEMS.entries()) {
-    const item = files[i];
-    const url = (item && typeof item === "object" && "value" in item ? item.value : (item as StemFile))?.url;
-    if (url) stems.push({ name, url });
-  }
-  return stems;
+  const files = Array.isArray(data) && Array.isArray(data[1]) ? (data[1] as ({ url?: string } | null)[]) : [];
+  if (files.length !== STEMS.length) return [];
+  return STEMS.flatMap((name, i) => {
+    const url = files[i]?.url;
+    return url ? [{ name, url }] : [];
+  });
 }
 
 export function stemError(text: string) {

@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseYouTubeId } from "../lib/youtube";
-import { progressText, SPACE, stemError, stemUrls, type StemName } from "../lib/stem-fission";
-import { restoreVolumes } from "../lib/stem-volumes";
+import { MODELS as MODEL_IDS, progressText, SPACE, stemError, stemInputs, stemUrls, type StemName } from "../lib/stem-fission";
 import { encodeWav, parseClock } from "../lib/wav";
 
 // The public Stem Fission demo on Hugging Face runs on shared, free GPUs, so a busy day means a
@@ -11,7 +10,9 @@ import { encodeWav, parseClock } from "../lib/wav";
 // its own Hugging Face key, the split goes through listen2's server and uses that key's allowance.
 type Stem = { name: StemName; url: string };
 
-const MODELS = [
+type ModelId = (typeof MODEL_IDS)[number];
+
+const MODELS: { id: ModelId; label: string }[] = [
   { id: "v1-Large", label: "Best quality" },
   { id: "v1-Small", label: "Faster" },
 ];
@@ -71,10 +72,7 @@ async function clip(blob: Blob, startSeconds: number, seconds: number, limited: 
     const channels = Array.from({ length: Math.min(audio.numberOfChannels, 2) }, (_, i) =>
       audio.getChannelData(i).subarray(from, to),
     );
-    return {
-      wav: new Blob([encodeWav(channels, audio.sampleRate)], { type: "audio/wav" }),
-      seconds: Math.max(1, Math.ceil((to - from) / audio.sampleRate)),
-    };
+    return new Blob([encodeWav(channels, audio.sampleRate)], { type: "audio/wav" });
   } catch (error) {
     if (error instanceof Error && /start time|start before/.test(error.message)) throw error;
     throw new Error("Your browser couldn't read that audio. Try another file or link.");
@@ -84,30 +82,21 @@ async function clip(blob: Blob, startSeconds: number, seconds: number, limited: 
 }
 
 // Kept in the page, so that playback and downloads still work after the demo's files expire.
-async function keep(stems: Stem[], clip: Blob) {
-  const files = await Promise.all(
-    stems.map((stem) =>
-      fetch(stem.url).then((response) => {
-        if (!response.ok) throw new Error("Couldn't get the stems from Stem Fission. Please try again.");
-        return response.arrayBuffer();
-      }),
-    ),
+async function keep(stems: Stem[]) {
+  return Promise.all(
+    stems.map(async (stem) => {
+      const response = await fetch(stem.url);
+      if (!response.ok) throw new Error("Couldn't get the stems from Stem Fission. Please try again.");
+      return { ...stem, url: URL.createObjectURL(await response.blob()) };
+    }),
   );
-  const restored = restoreVolumes(await clip.arrayBuffer(), files);
-  if (!restored) console.warn("Couldn't work out the stems' real volumes, so they are all at full volume.");
-  return stems.map((stem, i) => ({
-    ...stem,
-    url: URL.createObjectURL(new Blob([(restored ?? files)[i]!], { type: "audio/wav" })),
-  }));
 }
 
-async function separate(wav: Blob, seconds: number, model: string, onProgress: (step: string) => void) {
+async function separate(wav: Blob, model: ModelId, onProgress: (step: string) => void) {
   const { Client, FileData, handle_file } = await import("@gradio/client");
   onProgress("Connecting to Stem Fission");
   // Status events are off by default; they carry queue position, progress and errors.
   const app = await Client.connect(SPACE, { events: ["data", "status"] });
-  // The demo takes 10 to 60 seconds; a shorter clip is padded with nothing.
-  const length = Math.min(60, Math.max(10, seconds));
   const clipFile = new File([wav], "clip.wav", { type: "audio/wav" });
 
   const server = await fetch("/api/stems")
@@ -122,7 +111,7 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
     const response = await fetch("/api/stems", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ path: uploaded.path, model, length }),
+      body: JSON.stringify({ path: uploaded.path, model }),
     });
     if (!response.ok || !response.body) throw new Error("listen2 couldn't reach Stem Fission.");
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -138,13 +127,13 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
         const event = JSON.parse(line);
         if (event.type === "status") onProgress(event.text);
         if (event.type === "error") throw new Error(event.message);
-        if (event.type === "done") return keep(event.stems, wav);
+        if (event.type === "done") return keep(event.stems);
       }
     }
     throw new Error("Stem Fission stopped before it finished.");
   }
 
-  const job = app.submit("/separate", [handle_file(clipFile), model, "high", length]);
+  const job = app.submit("/separate", stemInputs(handle_file(clipFile), model));
   let last = "";
   for await (const message of job) {
     if (message.type === "status") {
@@ -155,7 +144,7 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
     if (message.type === "data") {
       const stems = stemUrls(message.data);
       if (stems.length === 0) throw new Error("Stem Fission didn't send any stems back.");
-      return keep(stems, wav);
+      return keep(stems);
     }
   }
   throw new Error(last ? `Stem Fission stopped: ${last}` : "Stem Fission stopped before it finished.");
@@ -166,7 +155,7 @@ export function StemSplitter() {
   const [file, setFile] = useState<File | null>(null);
   const [start, setStart] = useState("0:00");
   const [length, setLength] = useState(30);
-  const [model, setModel] = useState(MODELS[0]!.id);
+  const [model, setModel] = useState<ModelId>(MODELS[0]!.id);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [stems, setStems] = useState<Stem[]>([]);
 
@@ -186,8 +175,8 @@ export function StemSplitter() {
       step(file ? "Reading your file" : "Getting the audio from YouTube");
       const source = file ? { blob: file as Blob, title: file.name, limited: false } : await downloadYouTube(link, step);
       step("Cutting your clip");
-      const { wav, seconds } = await clip(source.blob, startSeconds, length, source.limited);
-      setStems(await separate(wav, seconds, model, step));
+      const wav = await clip(source.blob, startSeconds, length, source.limited);
+      setStems(await separate(wav, model, step));
       setPhase({ kind: "done", title: source.title });
     } catch (error) {
       setPhase({ kind: "error", message: error instanceof Error ? error.message : "That didn't work. Please try again." });

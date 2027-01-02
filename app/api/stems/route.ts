@@ -1,5 +1,5 @@
 import { Client, FileData } from "@gradio/client";
-import { MODELS, progressText, SPACE, stemError, stemUrls } from "../../../lib/stem-fission";
+import { MODELS, progressText, SPACE, stemError, stemInputs, stemUrls } from "../../../lib/stem-fission";
 
 // Splits a clip with Stem Fission using listen2's own Hugging Face key, which has more GPU time
 // than anonymous visitors. The browser uploads the clip to the demo first, so only its path comes
@@ -22,8 +22,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const path = typeof body?.path === "string" ? body.path : "";
   const model = MODELS.find((name) => name === body?.model);
-  const length = Number(body?.length);
-  if (!path || path.length > 500 || path.includes("..") || !model || !(length >= 10 && length <= 60)) {
+  if (!path || path.length > 500 || path.includes("..") || !model) {
     return Response.json({ error: "Bad request." }, { status: 400 });
   }
 
@@ -33,7 +32,7 @@ export async function POST(request: Request) {
       const send = (event: object) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       try {
         const app = await Client.connect(SPACE, { token: hfToken, events: ["data", "status"] });
-        const job = app.submit("/separate", [new FileData({ path, orig_name: "clip.wav" }), model, "high", length]);
+        const job = app.submit("/separate", stemInputs(new FileData({ path, orig_name: "clip.wav" }), model));
         let last = "";
         for await (const message of job) {
           if (message.type === "status") {
