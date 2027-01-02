@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseYouTubeId } from "../lib/youtube";
 import { progressText, SPACE, stemError, stemUrls, type StemName } from "../lib/stem-fission";
+import { restoreVolumes } from "../lib/stem-volumes";
 import { encodeWav, parseClock } from "../lib/wav";
 
 // The public Stem Fission demo on Hugging Face runs on shared, free GPUs, so a busy day means a
@@ -83,16 +84,21 @@ async function clip(blob: Blob, startSeconds: number, seconds: number, limited: 
 }
 
 // Kept in the page, so that playback and downloads still work after the demo's files expire.
-async function keep(stems: Stem[]) {
-  return Promise.all(
-    stems.map(async (stem) => ({
-      ...stem,
-      url: await fetch(stem.url)
-        .then((response) => (response.ok ? response.blob() : Promise.reject()))
-        .then((blob) => URL.createObjectURL(blob))
-        .catch(() => stem.url),
-    })),
+async function keep(stems: Stem[], clip: Blob) {
+  const files = await Promise.all(
+    stems.map((stem) =>
+      fetch(stem.url).then((response) => {
+        if (!response.ok) throw new Error("Couldn't get the stems from Stem Fission. Please try again.");
+        return response.arrayBuffer();
+      }),
+    ),
   );
+  const restored = restoreVolumes(await clip.arrayBuffer(), files);
+  if (!restored) console.warn("Couldn't work out the stems' real volumes, so they are all at full volume.");
+  return stems.map((stem, i) => ({
+    ...stem,
+    url: URL.createObjectURL(new Blob([(restored ?? files)[i]!], { type: "audio/wav" })),
+  }));
 }
 
 async function separate(wav: Blob, seconds: number, model: string, onProgress: (step: string) => void) {
@@ -132,7 +138,7 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
         const event = JSON.parse(line);
         if (event.type === "status") onProgress(event.text);
         if (event.type === "error") throw new Error(event.message);
-        if (event.type === "done") return keep(event.stems);
+        if (event.type === "done") return keep(event.stems, wav);
       }
     }
     throw new Error("Stem Fission stopped before it finished.");
@@ -149,7 +155,7 @@ async function separate(wav: Blob, seconds: number, model: string, onProgress: (
     if (message.type === "data") {
       const stems = stemUrls(message.data);
       if (stems.length === 0) throw new Error("Stem Fission didn't send any stems back.");
-      return keep(stems);
+      return keep(stems, wav);
     }
   }
   throw new Error(last ? `Stem Fission stopped: ${last}` : "Stem Fission stopped before it finished.");
